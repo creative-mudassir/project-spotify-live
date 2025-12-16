@@ -977,6 +977,15 @@ HTML_TEMPLATE = '''
   </div>
 
   <script>
+    async function safeJson(response) {
+    const text = await response.text();
+    try {
+        return JSON.parse(text);
+    } catch (e) {
+        throw new Error("Server returned non-JSON (likely an error page). First 200 chars:\n" + text.slice(0, 200));
+    }
+    }
+
     let currentRecommendations = [];
 
     // ===== Custom Cursor =====
@@ -1056,7 +1065,8 @@ HTML_TEMPLATE = '''
 
       try {
         const response = await fetch('/api/initialize', { method: 'POST', body: formData });
-        const result = await response.json();
+        const result = await safeJson(response);
+
 
         if (result.success) {
           document.getElementById('setupSection').classList.remove('active');
@@ -1093,7 +1103,8 @@ HTML_TEMPLATE = '''
           body: JSON.stringify({ message })
         });
 
-        const result = await response.json();
+        const result = await safeJson(response);
+
 
         if (result.success) {
           displayRecommendations(result, message);
@@ -1165,7 +1176,8 @@ HTML_TEMPLATE = '''
           body: JSON.stringify({ indices })
         });
 
-        const result = await response.json();
+        const result = await safeJson(response);
+
 
         if (result.success) {
           const msgDiv = document.getElementById('messageResponse');
@@ -1180,7 +1192,7 @@ HTML_TEMPLATE = '''
     async function updatePlaylist() {
       try {
         const response = await fetch('/api/playlist');
-        const result = await response.json();
+        const result = await safeJson(response);
 
         let html = '';
         if (result.tracks && result.tracks.length > 0) {
@@ -1206,6 +1218,15 @@ HTML_TEMPLATE = '''
 </body>
 </html>
 '''
+from werkzeug.exceptions import RequestEntityTooLarge
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_file_too_large(e):
+    return jsonify({"success": False, "error": "CSV too large (413). Please upload a smaller file."}), 413
+
+@app.errorhandler(500)
+def handle_500(e):
+    return jsonify({"success": False, "error": "Server error (500). Check Railway logs."}), 500
 
 
 @app.route('/')
