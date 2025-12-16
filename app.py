@@ -320,8 +320,8 @@ class PlaylistTransformer:
 # ===================== FLASK APP =====================
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 30 * 1024 * 1024  # 30 MB
 CORS(app)
-
 STATE = {
     'recsys': None,
     'transformer': None,
